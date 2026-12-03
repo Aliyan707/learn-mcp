@@ -11,8 +11,8 @@
 
 | Check | Passed? | What I read |
 |---|---|---|
-| 1. Git and GitHub |  |  |
-| 2. The terminal |  |  |
+| 1. Git and GitHub | Yes | GitHub Desktop forking, cloning, diff reading, committing, tagging, and pushing. |
+| 2. The terminal | Yes | PowerShell commands, cd, tool versions and environment variables. |
 | 3. Reading TypeScript |  |  |
 | 4. HTTP, JSON and APIs |  |  |
 | 5. SQL basics |  |  |
