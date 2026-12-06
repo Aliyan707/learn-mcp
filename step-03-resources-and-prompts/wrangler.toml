@@ -1,0 +1,11 @@
+name = "learn-mcp-step-03"
+main = "src/index.ts"
+compatibility_date = "2026-11-27"
+
+[build]
+command = "npm run build"
+
+[[kv_namespaces]]
+binding = "NOTES"
+id = "11ab9f2daa13426c9046570d774f8aa5"
+
