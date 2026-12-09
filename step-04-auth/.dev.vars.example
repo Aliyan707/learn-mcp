@@ -1,0 +1,6 @@
+# Better Auth secrets - Replace with actual values for local development
+# Generate with: openssl rand -base64 32
+BETTER_AUTH_SECRET="your-super-secret-key-min-32-chars"
+
+# Base URL for local development
+BETTER_AUTH_URL="http://localhost:8787"

@@ -1,0 +1,21 @@
+name = "learn-mcp-step-04"
+main = "dist/index.js"
+compatibility_date = "2026-12-08"
+compatibility_flags = ["nodejs_compat"]
+minify = false
+
+[vars]
+BETTER_AUTH_URL = "http://127.0.0.1:8787"
+BETTER_AUTH_SECRET = "dev-secret-key-change-in-production-min-32-chars-long"
+
+[[kv_namespaces]]
+binding = "NOTES"
+id = "11ab9f2daa13426c9046570d774f8aa5"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "learn-mcp-auth"
+database_id = "c8a4bcb7-309e-47b0-b2c8-9d7fe90b2fc0"
+
+[build]
+command = "node esbuild.config.mjs"

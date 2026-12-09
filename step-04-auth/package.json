@@ -1,0 +1,35 @@
+{
+  "name": "step-04-auth",
+  "version": "1.0.0",
+  "description": "Adding Authorization with Better Auth and D1",
+  "main": "src/index.ts",
+  "type": "module",
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "wrangler types && node node_modules/typescript/bin/tsc",
+    "migrate:generate": "npx better-auth generate --config src/auth-dev.ts --output migrations/0000_auth.sql",
+    "migrate:local": "npx wrangler d1 execute learn-mcp-auth --local --file=./migrations/0000_auth.sql",
+    "migrate:remote": "npx wrangler d1 execute learn-mcp-auth --remote --file=./migrations/0000_auth.sql"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "^1.8.0-beta.13",
+    "@better-auth/mcp": "^1.8.0-beta.13",
+    "@better-auth/oauth-provider": "^1.8.0-beta.13",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "agents": "^0.35.0",
+    "better-auth": "^1.8.0-beta.13",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "better-sqlite3": "^13.2.0",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0",
+    "wrangler": "^4.169.0"
+  }
+}
