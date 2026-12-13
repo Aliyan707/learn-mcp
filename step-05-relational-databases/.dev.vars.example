@@ -1,0 +1,10 @@
+# Better Auth secrets - Replace with actual values for local development
+# Generate with: openssl rand -base64 32
+BETTER_AUTH_SECRET="dev-secret-key-change-in-production-min-32-chars-long"
+
+# Base URL for local development
+BETTER_AUTH_URL="http://localhost:8787"
+
+# Neon PostgreSQL connection string (pooled endpoint for serverless environments)
+# Obtain from Neon Console -> Connection Details (pooled)
+NEON_DATABASE_URL="postgresql://neondb_owner:YOUR_PASSWORD@ep-dawn-butterfly-be9pktn0-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require"
