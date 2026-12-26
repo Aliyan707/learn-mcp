@@ -7,5 +7,6 @@ command = "npm run build"
 
 [[kv_namespaces]]
 binding = "NOTES"
-id = "11ab9f2daa13426c9046570d774f8aa5"
+id = "81484765d2bb4a1db15d967f175e0894"
+
 

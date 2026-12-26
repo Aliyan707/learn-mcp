@@ -1,0 +1,25 @@
+name = "learn-mcp-step-06"
+main = "dist/index.js"
+compatibility_date = "2026-12-13"
+compatibility_flags = ["nodejs_compat"]
+minify = false
+
+[vars]
+BETTER_AUTH_URL = "http://127.0.0.1:8787"
+BETTER_AUTH_SECRET = "dev-secret-key-change-in-production-min-32-chars-long"
+
+[[kv_namespaces]]
+binding = "NOTES"
+id = "<NEW_KV_NAMESPACE_ID_FOR_STEP_06>"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "learn-mcp-step-06-auth"
+database_id = "<NEW_D1_DATABASE_ID_FOR_STEP_06>"
+
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "<NEW_HYPERDRIVE_ID_FOR_STEP_06>"
+
+[build]
+command = "node esbuild.config.mjs"

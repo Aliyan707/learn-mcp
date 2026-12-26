@@ -1,0 +1,3 @@
+# No environment variables are required for Step 03.
+# Workers KV binding (NOTES) is configured in wrangler.toml.
+# Add secrets here only if you introduce environment variables later.

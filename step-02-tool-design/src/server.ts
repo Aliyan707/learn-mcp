@@ -19,7 +19,8 @@ export function createServer(env: Env) {
     "list_notes",
     {
       title: "List Customer Notes",
-      description: "Lists all saved customer account notes with their ID, title, and creation date. Use this when the user asks to see, browse, or find customer notes.",
+      description:
+        "Lists all saved customer account notes with their ID, title, and creation date. Use this when the user asks to see, browse, or find customer notes.",
       inputSchema: z.object({}),
       annotations: {
         readOnlyHint: true,
@@ -40,16 +41,35 @@ export function createServer(env: Env) {
           }
         }
       }
+      if (notes.length === 0) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: "No notes found.",
+            },
+          ],
+          structuredContent: { notes: [], count: 0 },
+        };
+      }
+      const noteDetails = notes.map((note) => ({
+        id: note.id,
+        title: note.title,
+        createdAt: note.createdAt,
+      }));
+      const detailLines = noteDetails
+        .map(
+          (d) => `* ${d.id} | ${d.title} | ${d.createdAt}`
+        )
+        .join("\n");
       return {
         content: [
           {
             type: "text",
-            text: notes.length
-              ? `Found ${notes.length} note(s).`
-              : "No customer notes found.",
+            text: `Found ${notes.length} note(s):\n${detailLines}`,
           },
         ],
-        structuredContent: { notes, count: notes.length },
+        structuredContent: { notes: noteDetails, count: notes.length },
       };
     }
   );

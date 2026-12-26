@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { createMcpHandler } from "agents/mcp/server";
 import { createServer } from "./server.js";
 
@@ -5,8 +6,14 @@ export interface Env {
   NOTES: KVNamespace;
 }
 
+// Created once per isolate, not per request. The handler owns the in-memory
+// event bus that open subscriptions/listen streams wait on, so a notification
+// can only reach those streams if every request goes through this one handler.
+// It still builds a fresh McpServer for each request: no state is kept here.
+const mcpHandler = createMcpHandler(() => createServer(env, mcpHandler.notify));
+
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, workerEnv: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     if (url.pathname === "/") {
@@ -16,9 +23,8 @@ export default {
       );
     }
 
-    if (url.pathname === "/mcp" || url.pathname.startsWith("/mcp/")) {
-      const handler = createMcpHandler(() => createServer(env));
-      return handler.fetch(request);
+    if (url.pathname === "/mcp") {
+      return mcpHandler(request, workerEnv, ctx);
     }
 
     return new Response("Not Found", { status: 404 });

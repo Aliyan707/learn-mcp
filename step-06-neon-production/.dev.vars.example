@@ -1,0 +1,19 @@
+# Better Auth secrets - Replace with actual values for local development
+# Generate with: openssl rand -base64 32
+BETTER_AUTH_SECRET="dev-secret-key-change-in-production-min-32-chars-long"
+
+# Base URL for local development
+BETTER_AUTH_URL="http://localhost:8787"
+
+# Neon PostgreSQL connection strings for Step 06
+# Production branch (step-06): Used by deployed worker via Hyperdrive
+# Development branch (step-06-dev): Used locally via Hyperdrive local development
+# Obtain from Neon Console -> Connection Details for each branch
+# Format: postgresql://user:password@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require
+NEON_DATABASE_URL_PRODUCTION="postgresql://neondb_owner:YOUR_PASSWORD@ep-REPLACE_WITH_PRODUCTION_BRANCH-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require"
+NEON_DATABASE_URL_DEVELOPMENT="postgresql://neondb_owner:YOUR_PASSWORD@ep-REPLACE_WITH_DEVELOPMENT_BRANCH-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require"
+
+# Hyperdrive local development connection string
+# Must include password for local development (https://developers.cloudflare.com/hyperdrive/configuration/local-development/)
+# Format: postgresql://user:password@host:port/database
+HYPERDRIVE_LOCAL_CONNECTION_STRING="postgresql://user:password@localhost:5432/neondb"
