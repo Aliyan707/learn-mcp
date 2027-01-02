@@ -1,0 +1,418 @@
+{
+  "toBeCreated": [],
+  "toBeAdded": [
+    {
+      "table": "jwks",
+      "fields": {
+        "expiresAt": {
+          "type": "date",
+          "required": false
+        },
+        "alg": {
+          "type": "string",
+          "required": false
+        },
+        "crv": {
+          "type": "string",
+          "required": false
+        }
+      },
+      "order": null
+    },
+    {
+      "table": "oauthClient",
+      "fields": {
+        "clientDiscoveryId": {
+          "type": "string",
+          "required": false
+        },
+        "disabled": {
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false
+        },
+        "skipConsent": {
+          "type": "boolean",
+          "required": false
+        },
+        "enableEndSession": {
+          "type": "boolean",
+          "required": false
+        },
+        "subjectType": {
+          "type": "string",
+          "required": false
+        },
+        "idTokenSignedResponseAlg": {
+          "type": "string",
+          "required": false
+        },
+        "sectorIdentifier": {
+          "type": "string",
+          "required": false
+        },
+        "scopes": {
+          "type": "string[]",
+          "required": false
+        },
+        "clientCredentialsScopes": {
+          "type": "string[]",
+          "required": false,
+          "defaultValue": []
+        },
+        "userId": {
+          "type": "string",
+          "required": false,
+          "references": {
+            "model": "user",
+            "field": "id"
+          },
+          "index": true
+        },
+        "expiresAt": {
+          "type": "date",
+          "required": false
+        },
+        "uri": {
+          "type": "string",
+          "required": false
+        },
+        "icon": {
+          "type": "string",
+          "required": false
+        },
+        "contacts": {
+          "type": "string[]",
+          "required": false
+        },
+        "tos": {
+          "type": "string",
+          "required": false
+        },
+        "policy": {
+          "type": "string",
+          "required": false
+        },
+        "softwareId": {
+          "type": "string",
+          "required": false
+        },
+        "softwareVersion": {
+          "type": "string",
+          "required": false
+        },
+        "softwareStatement": {
+          "type": "string",
+          "required": false
+        },
+        "postLogoutRedirectUris": {
+          "type": "string[]",
+          "required": false
+        },
+        "backchannelLogoutUri": {
+          "type": "string",
+          "required": false
+        },
+        "backchannelLogoutSessionRequired": {
+          "type": "boolean",
+          "required": false
+        },
+        "frontchannelLogoutUri": {
+          "type": "string",
+          "required": false
+        },
+        "frontchannelLogoutSessionRequired": {
+          "type": "boolean",
+          "required": false
+        },
+        "applicationType": {
+          "type": "string",
+          "required": false
+        },
+        "jwks": {
+          "type": "string",
+          "required": false
+        },
+        "jwksUri": {
+          "type": "string",
+          "required": false
+        },
+        "responseTypes": {
+          "type": "string[]",
+          "required": false
+        },
+        "requirePKCE": {
+          "type": "boolean",
+          "required": false
+        },
+        "dpopBoundAccessTokens": {
+          "type": "boolean",
+          "required": false,
+          "defaultValue": false
+        },
+        "requirePushedAuthorizationRequests": {
+          "type": "boolean",
+          "required": false,
+          "defaultValue": false
+        },
+        "referenceId": {
+          "type": "string",
+          "required": false
+        },
+        "metadata": {
+          "type": "json",
+          "required": false
+        }
+      },
+      "order": null
+    },
+    {
+      "table": "oauthResource",
+      "fields": {
+        "identifier": {
+          "type": "string",
+          "required": true,
+          "unique": true
+        },
+        "accessTokenTtl": {
+          "type": "number",
+          "required": false
+        },
+        "refreshTokenTtl": {
+          "type": "number",
+          "required": false
+        },
+        "accessTokenFormat": {
+          "type": "string",
+          "required": false
+        },
+        "signingAlgorithm": {
+          "type": "string",
+          "required": false
+        },
+        "signingKeyId": {
+          "type": "string",
+          "required": false
+        },
+        "allowedScopes": {
+          "type": "string[]",
+          "required": false
+        },
+        "customClaims": {
+          "type": "json",
+          "required": false
+        },
+        "dpopBoundAccessTokensRequired": {
+          "type": "boolean",
+          "required": false,
+          "defaultValue": false
+        },
+        "disabled": {
+          "type": "boolean",
+          "required": false,
+          "defaultValue": false
+        },
+        "policyVersion": {
+          "type": "number",
+          "required": false,
+          "defaultValue": 1
+        },
+        "metadata": {
+          "type": "json",
+          "required": false
+        }
+      },
+      "order": null
+    },
+    {
+      "table": "oauthClientResource",
+      "fields": {
+        "metadata": {
+          "type": "json",
+          "required": false
+        }
+      },
+      "order": null
+    },
+    {
+      "table": "oauthRefreshToken",
+      "fields": {
+        "sessionId": {
+          "type": "string",
+          "required": false,
+          "references": {
+            "model": "session",
+            "field": "id",
+            "onDelete": "set null"
+          },
+          "index": true
+        },
+        "referenceId": {
+          "type": "string",
+          "required": false
+        },
+        "authorizationCodeId": {
+          "type": "string",
+          "required": false,
+          "index": true
+        },
+        "grantId": {
+          "type": "string",
+          "required": false
+        },
+        "resources": {
+          "type": "string[]",
+          "required": false
+        },
+        "requestedUserInfoClaims": {
+          "type": "string[]",
+          "required": false
+        },
+        "revoked": {
+          "type": "date",
+          "required": false
+        },
+        "rotatedAt": {
+          "type": "date",
+          "required": false
+        },
+        "rotationReplayResponse": {
+          "type": "string",
+          "required": false
+        },
+        "rotationReplayExpiresAt": {
+          "type": "date",
+          "required": false
+        },
+        "authTime": {
+          "type": "date",
+          "required": false
+        },
+        "acr": {
+          "type": "string",
+          "required": false
+        },
+        "amr": {
+          "type": "string[]",
+          "required": false
+        },
+        "confirmation": {
+          "type": "json",
+          "required": false
+        }
+      },
+      "order": null
+    },
+    {
+      "table": "oauthAccessToken",
+      "fields": {
+        "sessionId": {
+          "type": "string",
+          "required": false,
+          "references": {
+            "model": "session",
+            "field": "id",
+            "onDelete": "set null"
+          },
+          "index": true
+        },
+        "referenceId": {
+          "type": "string",
+          "required": false
+        },
+        "authorizationCodeId": {
+          "type": "string",
+          "required": false,
+          "index": true
+        },
+        "resources": {
+          "type": "string[]",
+          "required": false
+        },
+        "requestedUserInfoClaims": {
+          "type": "string[]",
+          "required": false
+        },
+        "refreshId": {
+          "type": "string",
+          "required": false,
+          "references": {
+            "model": "oauthRefreshToken",
+            "field": "id"
+          },
+          "index": true
+        },
+        "grantId": {
+          "type": "string",
+          "required": false,
+          "index": true
+        },
+        "revoked": {
+          "type": "date",
+          "required": false
+        },
+        "confirmation": {
+          "type": "json",
+          "required": false
+        },
+        "act": {
+          "type": "json",
+          "required": false
+        },
+        "accessTokenClaims": {
+          "type": "json",
+          "required": false
+        }
+      },
+      "order": null
+    },
+    {
+      "table": "oauthConsent",
+      "fields": {
+        "referenceId": {
+          "type": "string",
+          "required": false
+        },
+        "resources": {
+          "type": "string[]",
+          "required": false
+        },
+        "requestedUserInfoClaims": {
+          "type": "string[]",
+          "required": false
+        }
+      },
+      "order": null
+    },
+    {
+      "table": "oauthClientAssertion",
+      "fields": {
+        "expiresAt": {
+          "type": "date",
+          "required": true
+        }
+      },
+      "order": null
+    }
+  ],
+  "toBeAddedIndexes": [
+    {
+      "table": "oauthClientResource",
+      "index": {
+        "columns": [
+          "clientId",
+          "resourceId"
+        ],
+        "name": "oauthClientResource_clientId_resourceId_uidx",
+        "unique": true
+      },
+      "name": "oauthClientResource_clientId_resourceId_uidx"
+    }
+  ],
+  "unsafeChanges": [],
+  "schemaProblems": [
+    "Column \"clientId\" on table \"oauthClientAssertion\" is required but Better Auth never writes it, so every insert into \"oauthClientAssertion\" fails. Drop the column, make it nullable, or give it a database default.",
+    "Column \"type\" on table \"oauthClientAssertion\" is required but Better Auth never writes it, so every insert into \"oauthClientAssertion\" fails. Drop the column, make it nullable, or give it a database default.",
+    "Column \"key\" on table \"oauthClientAssertion\" is required but Better Auth never writes it, so every insert into \"oauthClientAssertion\" fails. Drop the column, make it nullable, or give it a database default."
+  ]
+}

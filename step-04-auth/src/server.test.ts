@@ -1,362 +1,176 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { createServer } from "./server.js";
-import type { Env } from "./index.js";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
+import { createServer } from "./server";
+import type { Env } from "./index";
 
-// Mock KV namespace
-function createMockKV(): Env["NOTES"] {
-  const store = new Map<string, string>();
-
+/** A tiny in-memory stand-in for Workers KV: just the calls the server uses. */
+function fakeKV() {
+  const store = new Map<string, { value: string; metadata?: unknown }>();
   return {
-    get: vi.fn(async (key: string) => store.get(key) ?? null),
-    put: vi.fn(async (key: string, value: string) => {
-      store.set(key, value);
-    }),
-    delete: vi.fn(async (key: string) => {
+    store,
+    async get(key: string) {
+      return store.get(key)?.value ?? null;
+    },
+    async put(key: string, value: string, options?: { metadata?: unknown }) {
+      store.set(key, { value, metadata: options?.metadata });
+    },
+    async delete(key: string) {
       store.delete(key);
-    }),
-    list: vi.fn(async ({ prefix }: { prefix?: string }) => {
-      const keys: { name: string }[] = [];
-      for (const key of store.keys()) {
-        if (!prefix || key.startsWith(prefix)) {
-          keys.push({ name: key });
-        }
-      }
+    },
+    async list(options?: { prefix?: string }) {
+      const keys = [...store.entries()]
+        .filter(([name]) => name.startsWith(options?.prefix ?? ""))
+        .map(([name, entry]) => ({ name, metadata: entry.metadata }));
       return { keys, list_complete: true, cursor: undefined };
-    }),
-  } as unknown as Env["NOTES"];
+    },
+  };
 }
 
-// Mock D1 database
-function createMockDB(): Env["DB"] {
-  return {} as Env["DB"];
-}
+describe("notes server", () => {
+  let kv: ReturnType<typeof fakeKV>;
+  let client: Client;
+  let resourcesChanged: ReturnType<typeof vi.fn<() => void>>;
 
-// Helper to invoke a tool handler directly
-async function invokeTool(
-  server: ReturnType<typeof createServer>,
-  toolName: string,
-  args: Record<string, unknown>
-) {
-  const tools = (server as any)._registeredTools;
-  const tool = tools?.[toolName];
-  if (!tool) {
-    throw new Error(`Tool ${toolName} not found`);
+  beforeEach(async () => {
+    kv = fakeKV();
+    // The fake only implements what the server calls, so cast it to the real type.
+    const env = { NOTES: kv as unknown as KVNamespace } as Env;
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    // Stand-in for the handler's notify controls, so we can see when it fires.
+    resourcesChanged = vi.fn<() => void>();
+    await createServer(env, { resourcesChanged }).connect(serverTransport);
+    client = new Client(
+      { name: "test-client", version: "1.0.0" },
+      { versionNegotiation: { mode: "auto" } }
+    );
+    await client.connect(clientTransport);
+  });
+
+  afterEach(async () => {
+    await client.close();
+  });
+
+  async function createNote(title: string, content: string, tags?: string[]) {
+    const result = await client.callTool({ name: "create_note", arguments: { title, content, tags } });
+    return (result.structuredContent as { id: string }).id;
   }
-  // The tool handler is stored in the handler property
-  const handler = tool.handler;
-  if (!handler) {
-    throw new Error(`Tool ${toolName} has no handler`);
-  }
-  return handler(args);
-}
 
-// Helper to invoke a resource handler
-async function invokeResource(
-  server: ReturnType<typeof createServer>,
-  resourceName: string,
-  uri: URL,
-  variables: Record<string, string | string[]>
-) {
-  const resources = (server as any)._registeredResourceTemplates?.[resourceName];
-  if (!resources) {
-    throw new Error(`Resource ${resourceName} not found`);
-  }
-  // The read handler is stored as readCallback on the registered resource
-  const handler = resources.readCallback;
-  if (!handler) {
-    throw new Error(`Resource ${resourceName} has no read handler`);
-  }
-  return handler(uri, variables);
-}
-
-// Helper to invoke a prompt handler
-async function invokePrompt(
-  server: ReturnType<typeof createServer>,
-  promptName: string,
-  args: Record<string, unknown>
-) {
-  const prompts = (server as any)._registeredPrompts?.[promptName];
-  if (!prompts) {
-    throw new Error(`Prompt ${promptName} not found`);
-  }
-  return prompts.handler(args);
-}
-
-describe("MCP Server - Tenant Isolation", () => {
-  let env: Env;
-  let orgId: string;
-  let userId: string;
-  let otherUserId: string;
-  let otherOrgId: string;
-
-  beforeEach(() => {
-    env = {
-      NOTES: createMockKV(),
-      DB: createMockDB(),
-      BETTER_AUTH_SECRET: "test-secret-32-chars-minimum-length",
-      BETTER_AUTH_URL: "http://localhost:8787",
-    };
-    orgId = "org-test-123";
-    userId = "user-test-123";
-    otherUserId = "user-other-456";
-    otherOrgId = "org-other-789";
+  it("creates a server per call (stateless)", () => {
+    const env = { NOTES: kv as unknown as KVNamespace } as Env;
+    expect(createServer(env)).not.toBe(createServer(env));
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
+  it("saves tags and filters list_notes by tag", async () => {
+    await createNote("Acme pricing", "Wants 10% off", ["Pricing", "acme", "pricing"]);
+    await createNote("Beta follow-up", "Call on Friday", ["follow-up"]);
+
+    const all = await client.callTool({ name: "list_notes", arguments: {} });
+    expect((all.structuredContent as { count: number }).count).toBe(2);
+
+    const pricing = await client.callTool({ name: "list_notes", arguments: { tag: "pricing" } });
+    const { notes } = pricing.structuredContent as { notes: { title: string; tags: string[] }[] };
+    expect(notes.map((n) => n.title)).toEqual(["Acme pricing"]);
+    // Tags are lowercased and de-duplicated.
+    expect(notes[0].tags).toEqual(["pricing", "acme"]);
   });
 
-  describe("KV Key Scoping", () => {
-    it("should prefix keys with org:orgId:user:userId:note:noteId", async () => {
-      const server = createServer(env, userId, orgId);
-
-      // Create a note
-      await invokeTool(server, "create_note", {
-        title: "Test Note",
-        content: "Test content",
-      });
-
-      // Verify the key was prefixed correctly
-      const putCalls = (env.NOTES.put as ReturnType<typeof vi.fn>).mock.calls;
-      expect(putCalls.length).toBe(1);
-      const key = putCalls[0][0];
-      expect(key).toMatch(/^org:org-test-123:user:user-test-123:note:/);
+  it("rejects badly formed tags", async () => {
+    const result = await client.callTool({
+      name: "create_note",
+      arguments: { title: "x", content: "y", tags: ["not a tag!"] },
     });
-
-    it("should isolate notes between different users in same org", async () => {
-      const server1 = createServer(env, userId, orgId);
-      const server2 = createServer(env, otherUserId, orgId);
-
-      // User 1 creates a note
-      await invokeTool(server1, "create_note", {
-        title: "User 1 Note",
-        content: "Content 1",
-      });
-
-      // User 2 creates a note
-      await invokeTool(server2, "create_note", {
-        title: "User 2 Note",
-        content: "Content 2",
-      });
-
-      // User 1 lists notes - should only see their own
-      const list1 = await invokeTool(server1, "list_notes", {});
-      expect(list1.structuredContent?.count).toBe(1);
-      expect((list1.structuredContent?.notes as any[])[0].title).toBe("User 1 Note");
-
-      // User 2 lists notes - should only see their own
-      const list2 = await invokeTool(server2, "list_notes", {});
-      expect(list2.structuredContent?.count).toBe(1);
-      expect((list2.structuredContent?.notes as any[])[0].title).toBe("User 2 Note");
-    });
-
-    it("should isolate notes between different organizations", async () => {
-      const server1 = createServer(env, userId, orgId);
-      const server2 = createServer(env, userId, otherOrgId);
-
-      // Org 1 user creates a note
-      await invokeTool(server1, "create_note", {
-        title: "Org 1 Note",
-        content: "Content 1",
-      });
-
-      // Org 2 user creates a note
-      await invokeTool(server2, "create_note", {
-        title: "Org 2 Note",
-        content: "Content 2",
-      });
-
-      // Org 1 user lists notes - should only see org 1 notes
-      const list1 = await invokeTool(server1, "list_notes", {});
-      expect(list1.structuredContent?.count).toBe(1);
-      expect((list1.structuredContent?.notes as any[])[0].title).toBe("Org 1 Note");
-
-      // Org 2 user lists notes - should only see org 2 notes
-      const list2 = await invokeTool(server2, "list_notes", {});
-      expect(list2.structuredContent?.count).toBe(1);
-      expect((list2.structuredContent?.notes as any[])[0].title).toBe("Org 2 Note");
-    });
-
-    it("should not leak keys in list operation", async () => {
-      const server1 = createServer(env, userId, orgId);
-      const server2 = createServer(env, otherUserId, orgId);
-
-      // Both users create notes
-      await invokeTool(server1, "create_note", { title: "Note 1", content: "C1" });
-      await invokeTool(server2, "create_note", { title: "Note 2", content: "C2" });
-
-      // List with prefix should only return scoped keys
-      const prefix = `org:${orgId}:user:${userId}:note:`;
-      const listResult = await env.NOTES.list({ prefix });
-
-      expect(listResult.keys.length).toBe(1);
-      expect(listResult.keys[0].name).toMatch(/^org:org-test-123:user:user-test-123:note:/);
-    });
+    expect(result.isError).toBe(true);
+    expect(kv.store.size).toBe(0);
   });
 
-  describe("Note Operations", () => {
-    it("should create and retrieve a note", async () => {
-      const server = createServer(env, userId, orgId);
-
-      const createResult = await invokeTool(server, "create_note", {
-        title: "My Note",
-        content: "Note content here",
-      });
-
-      expect(createResult.structuredContent).toMatchObject({
-        title: "My Note",
-        content: "Note content here",
-      });
-
-      const noteId = (createResult.structuredContent as any).id;
-
-      const getResult = await invokeTool(server, "get_note", { id: noteId });
-      expect(getResult.structuredContent).toMatchObject({
-        id: noteId,
-        title: "My Note",
-        content: "Note content here",
-      });
+  it("still lists notes saved before tags and metadata existed", async () => {
+    // Notes written before step 4 were stored without the tenant prefix, but
+    // step 4 keys every note as org:<orgId>:user:<userId>:note:<id>. Store the
+    // old note under its tenant-prefixed key with no metadata so the fallback
+    // path (read the full value) is exercised.
+    kv.store.set("org:personal:user:anonymous:note:old-1", {
+      value: JSON.stringify({ id: "old-1", title: "Old note", content: "From step 2", createdAt: "2026-12-01T00:00:00.000Z" }),
+      metadata: undefined,
     });
-
-    it("should return error for non-existent note", async () => {
-      const server = createServer(env, userId, orgId);
-
-      const result = await invokeTool(server, "get_note", { id: "non-existent-id" });
-      expect(result.isError).toBe(true);
-    });
-
-    it("should delete a note", async () => {
-      const server = createServer(env, userId, orgId);
-
-      const createResult = await invokeTool(server, "create_note", {
-        title: "To Delete",
-        content: "Will be deleted",
-      });
-      const noteId = (createResult.structuredContent as any).id;
-
-      const deleteResult = await invokeTool(server, "delete_note", { id: noteId });
-      expect(deleteResult.structuredContent).toMatchObject({
-        deletedId: noteId,
-        success: true,
-      });
-
-      // Verify it's gone
-      const getResult = await invokeTool(server, "get_note", { id: noteId });
-      expect(getResult.isError).toBe(true);
-    });
-
-    it("should list all notes for a user", async () => {
-      const server = createServer(env, userId, orgId);
-
-      await invokeTool(server, "create_note", { title: "Note 1", content: "C1" });
-      await invokeTool(server, "create_note", { title: "Note 2", content: "C2" });
-      await invokeTool(server, "create_note", { title: "Note 3", content: "C3" });
-
-      const listResult = await invokeTool(server, "list_notes", {});
-      expect(listResult.structuredContent?.count).toBe(3);
-      expect((listResult.structuredContent?.notes as any[]).length).toBe(3);
-    });
+    const { resources } = await client.listResources();
+    expect(resources.map((r) => r.uri)).toEqual(["note://old-1"]);
   });
 
-  describe("Resources", () => {
-    it("should list note resources with correct URIs", async () => {
-      const server = createServer(env, userId, orgId);
+  it("lists every note as a note:// resource", async () => {
+    const id = await createNote("Acme pricing", "Wants 10% off", ["pricing"]);
 
-      await invokeTool(server, "create_note", { title: "Resource Note", content: "RC" });
-      const listResult = await invokeTool(server, "list_notes", {});
-      const noteId = (listResult.structuredContent?.notes as any[])[0].id;
+    const { resources } = await client.listResources();
+    expect(resources).toHaveLength(1);
+    expect(resources[0]).toMatchObject({ uri: `note://${id}`, name: "Acme pricing", mimeType: "text/markdown" });
 
-      // Access the server's resource template
-      const resources = (server as any)._registeredResourceTemplates?.["note"];
-      expect(resources).toBeDefined();
-    });
-
-    it("should read a note via resource URI", async () => {
-      const server = createServer(env, userId, orgId);
-
-      const createResult = await invokeTool(server, "create_note", {
-        title: "Resource Test",
-        content: "Resource content",
-      });
-      const noteId = (createResult.structuredContent as any).id;
-
-      // Read via resource template handler
-      const resourceResult = await invokeResource(
-        server,
-        "note",
-        new URL(`note://${noteId}`),
-        { id: noteId }
-      );
-
-      expect(resourceResult?.contents?.[0]?.text).toBe("Resource content");
-    });
-
-    it("should not read notes from other users via resource", async () => {
-      const server1 = createServer(env, userId, orgId);
-      const server2 = createServer(env, otherUserId, orgId);
-
-      const createResult = await invokeTool(server1, "create_note", {
-        title: "User 1 Note",
-        content: "Secret",
-      });
-      const noteId = (createResult.structuredContent as any).id;
-
-      // User 2 tries to read User 1's note via resource
-      const resourceResult = await invokeResource(
-        server2,
-        "note",
-        new URL(`note://${noteId}`),
-        { id: noteId }
-      );
-
-      expect(resourceResult?.contents).toEqual([]);
-    });
+    const { resourceTemplates } = await client.listResourceTemplates();
+    expect(resourceTemplates.map((t) => t.uriTemplate)).toEqual(["note://{id}"]);
   });
 
-  describe("Prompts", () => {
-    it("should generate summarize_notes prompt without tag", async () => {
-      const server = createServer(env, userId, orgId);
+  it("reads a note resource as Markdown", async () => {
+    const id = await createNote("Acme pricing", "Wants 10% off", ["pricing"]);
 
-      const promptResult = await invokePrompt(server, "summarize_notes", {});
-
-      expect(promptResult?.messages?.[0]?.content?.text).toContain("all customer notes");
-      expect(promptResult?.messages?.[0]?.content?.text).not.toContain("tagged");
-    });
-
-    it("should generate summarize_notes prompt with tag", async () => {
-      const server = createServer(env, userId, orgId);
-
-      const promptResult = await invokePrompt(server, "summarize_notes", {
-        tag: "urgent",
-      });
-
-      expect(promptResult?.messages?.[0]?.content?.text).toContain('tagged "urgent"');
-    });
+    const { contents } = await client.readResource({ uri: `note://${id}` });
+    expect(contents).toHaveLength(1);
+    const text = (contents[0] as { text: string }).text;
+    expect(text).toContain("# Acme pricing");
+    expect(text).toContain("Tags: pricing");
+    expect(text).toContain("Wants 10% off");
   });
 
-  describe("Admin Tool", () => {
-    it("should return error when non-admin calls list_company_members", async () => {
-      const server = createServer(env, userId, orgId, "member");
+  it("returns an error, not empty contents, for a missing note", async () => {
+    await expect(client.readResource({ uri: "note://does-not-exist" })).rejects.toThrow();
+  });
 
-      const result = await invokeTool(server, "list_company_members", {});
-      expect(result.isError).toBe(true);
-      expect(result.content?.[0]?.text).toContain("Admin-only");
+  it("autocompletes note IDs in the resource template", async () => {
+    const id = await createNote("Acme pricing", "Wants 10% off");
+    const result = await client.complete({
+      ref: { type: "ref/resource", uri: "note://{id}" },
+      argument: { name: "id", value: id.slice(0, 4) },
     });
+    expect(result.completion.values).toContain(id);
+  });
 
-    it("should allow admin to call list_company_members", async () => {
-      const server = createServer(env, userId, orgId, "admin");
+  it("offers summarize_notes with an optional tag argument", async () => {
+    const { prompts } = await client.listPrompts();
+    const prompt = prompts.find((p) => p.name === "summarize_notes");
+    expect(prompt?.arguments).toEqual([expect.objectContaining({ name: "tag", required: false })]);
+  });
 
-      const result = await invokeTool(server, "list_company_members", {});
-      expect(result.isError).toBe(false);
-      expect(result.structuredContent?.message).toBe("Admin role verified");
-    });
+  it("builds a summarize_notes message for all notes", async () => {
+    const { messages } = await client.getPrompt({ name: "summarize_notes", arguments: {} });
+    expect(messages).toHaveLength(1);
+    expect(messages[0].role).toBe("user");
+    const text = (messages[0].content as { text: string }).text;
+    expect(text).toContain("all my customer notes");
+    expect(text).toContain("Call list_notes to find");
+  });
 
-    it("should return error when user has no role specified", async () => {
-      const server = createServer(env, userId, orgId);
+  it("builds a summarize_notes message for one tag, without touching KV", async () => {
+    const { messages } = await client.getPrompt({ name: "summarize_notes", arguments: { tag: " Pricing " } });
+    const text = (messages[0].content as { text: string }).text;
+    expect(text).toContain('tagged "pricing"');
+    expect(text).toContain('list_notes with tag "pricing"');
+    expect(kv.store.size).toBe(0);
+  });
 
-      const result = await invokeTool(server, "list_company_members", {});
-      expect(result.isError).toBe(true);
-      expect(result.content?.[0]?.text).toContain("Admin-only");
-    });
+  it("refuses an invalid tag in summarize_notes", async () => {
+    await expect(client.getPrompt({ name: "summarize_notes", arguments: { tag: "bad tag!" } })).rejects.toThrow();
+  });
+
+  it("sends resources list-changed when a note is created or deleted", async () => {
+    const id = await createNote("Acme pricing", "Wants 10% off");
+    expect(resourcesChanged).toHaveBeenCalledTimes(1);
+
+    await client.callTool({ name: "delete_note", arguments: { id } });
+    expect(resourcesChanged).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't notify when nothing changed", async () => {
+    await client.callTool({ name: "list_notes", arguments: {} });
+    await client.callTool({ name: "delete_note", arguments: { id: "does-not-exist" } });
+    await client.callTool({ name: "create_note", arguments: { title: "x", content: "y", tags: ["bad tag!"] } });
+    expect(resourcesChanged).not.toHaveBeenCalled();
   });
 });

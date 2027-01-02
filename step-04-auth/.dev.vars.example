@@ -1,6 +1,7 @@
-# Better Auth secrets - Replace with actual values for local development
-# Generate with: openssl rand -base64 32
-BETTER_AUTH_SECRET="your-super-secret-key-min-32-chars"
+# Environment variables for Step 04 (Better Auth)
+# Copy this file to .dev.vars for local development. Never commit .dev.vars!
 
-# Base URL for local development
-BETTER_AUTH_URL="http://localhost:8787"
+BETTER_AUTH_URL=http://localhost:8787
+BETTER_AUTH_SECRET=your_better_auth_secret_at_least_32_characters_long
+MIGRATION_TOKEN=your_secret_migration_token_here
+ENVIRONMENT=development

@@ -1,7 +1,7 @@
 {
   "name": "step-03-resources-and-prompts",
   "version": "1.0.0",
-  "description": "Minimal Remote MCP Server on Cloudflare Workers",
+  "description": "Resources and Prompts: The Other Two MCP Primitives",
   "main": "src/index.ts",
   "type": "module",
   "scripts": {

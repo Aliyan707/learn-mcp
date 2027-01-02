@@ -1,29 +1,35 @@
-import { betterAuth } from "better-auth";
-import { organization } from "better-auth/plugins/organization";
-import { jwt } from "better-auth/plugins/jwt";
-import { mcp } from "@better-auth/mcp";
-import type { D1Database } from "@cloudflare/workers-types";
+import { betterAuth } from "better-auth"
+import { mcp } from "@better-auth/mcp"
+import { cimd } from "@better-auth/cimd"
+import { jwt } from "better-auth/plugins"
+import { organization } from "better-auth/plugins/organization"
+import type { D1Database } from "@cloudflare/workers-types"
+import { fetchClientMetadataResource } from "@better-auth/cimd/node"
 
-export function createAuth(db: D1Database, baseURL: string, secret: string) {
+const BASE_URL = "http://localhost:8787"
+
+/**
+ * Better Auth instance configured for the MCP server with D1 database.
+ * Uses Cloudflare D1 passed directly as `database` (supported by @better-auth/kysely-adapter
+ * via D1 database object with batch/exec/prepare methods).
+ */
+export function createAuth(db?: D1Database) {
   return betterAuth({
-    database: db,
-    baseURL,
-    secret,
-    emailAndPassword: {
-      enabled: true,
-    },
+    database: db ? (db as any) : undefined,
     plugins: [
-      jwt(),
       organization({
         allowUserToCreateOrganization: true,
       }),
+      jwt(),
       mcp({
-        resource: `${baseURL}/mcp`,
-        loginPage: "/auth/login",
-        consentPage: "/auth/consent",
+        resource: `${BASE_URL}/mcp`,
+        loginPage: "/sign-in",
+        consentPage: "/consent",
+      }),
+      cimd({
+        fetchClientMetadataResource,
+        metadataProfile: "mcp-2026-07-28",
       }),
     ],
-  });
+  })
 }
-
-export type Auth = ReturnType<typeof createAuth>;
